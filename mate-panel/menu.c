@@ -38,6 +38,7 @@
 #include <libpanel-util/panel-keyfile.h>
 #include <libpanel-util/panel-xdg.h>
 
+#include "applet.h"
 #include "launcher.h"
 #include "panel-util.h"
 #include "panel.h"
@@ -46,6 +47,7 @@
 #include "panel-stock-icons.h"
 #include "panel-action-button.h"
 #include "panel-profile.h"
+#include "panel-menu-bar.h"
 #include "panel-menu-button.h"
 #include "panel-menu-items.h"
 #include "panel-globals.h"
@@ -1385,6 +1387,61 @@ GtkWidget* create_main_menu(PanelWidget* panel)
 	g_object_set_data(G_OBJECT(main_menu), "panel-menu-append-callback-data", panel);
 
 	return main_menu;
+}
+
+/*
+ * Pops up the main menu of the screen: the menu bar's, else a main menu
+ * button's, else a main menu of its own at the pointer.
+ */
+void
+panel_main_menu_popup (GdkScreen *screen,
+		       guint32    activate_time,
+		       GdkEvent  *event)
+{
+	PanelWidget *panel_widget;
+	GtkWidget   *menu;
+	AppletInfo  *info;
+	GdkVisual *visual;
+	GtkWidget *toplevel;
+	GtkStyleContext *context;
+	GdkSeat *seat;
+	GdkDevice *device;
+
+	info = mate_panel_applet_get_by_type (PANEL_OBJECT_MENU_BAR, screen);
+	if (info) {
+		panel_menu_bar_popup_menu (PANEL_MENU_BAR (info->widget),
+					   activate_time);
+		return;
+	}
+
+	info = mate_panel_applet_get_by_type (PANEL_OBJECT_MENU, screen);
+	if (info && !panel_menu_button_get_use_menu_path (PANEL_MENU_BUTTON (info->widget))) {
+		panel_menu_button_popup_menu (PANEL_MENU_BUTTON (info->widget),
+					      1, activate_time);
+		return;
+	}
+
+	panel_widget = panels->data;
+	menu = create_main_menu (panel_widget);
+
+	panel_toplevel_push_autohide_disabler (panel_widget->toplevel);
+
+	gtk_menu_set_screen (GTK_MENU (menu), screen);
+/* Set up theme and transparency support */
+	toplevel = gtk_widget_get_toplevel (menu);
+/* Fix any failures of compiz/other wm's to communicate with gtk for transparency */
+	visual = gdk_screen_get_rgba_visual(screen);
+	gtk_widget_set_visual(GTK_WIDGET(toplevel), visual);
+/* Set menu and it's toplevel window to follow panel theme */
+	context = gtk_widget_get_style_context (GTK_WIDGET(toplevel));
+	gtk_style_context_add_class(context,"gnome-panel-menu-bar");
+	gtk_style_context_add_class(context,"mate-panel-menu-bar");
+
+	seat = gdk_display_get_default_seat (gdk_display_get_default());
+	device = gdk_seat_get_pointer (seat);
+	gdk_event_set_device (event, device);
+
+	gtk_menu_popup_at_pointer (GTK_MENU (menu),event);
 }
 
 static gboolean

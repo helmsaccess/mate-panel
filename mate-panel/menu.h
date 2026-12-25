@@ -47,6 +47,9 @@ GtkWidget      *create_applications_menu  (const char  *menu_file,
 					   const char  *menu_path,
 					   gboolean    always_show_image);
 GtkWidget      *create_main_menu          (PanelWidget *panel);
+void            panel_main_menu_popup     (GdkScreen   *screen,
+					   guint32      activate_time,
+					   GdkEvent    *event);
 
 void		setup_internal_applet_drag (GtkWidget             *menuitem,
 					    PanelActionButtonType  type);
