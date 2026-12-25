@@ -123,6 +123,63 @@ wayland_panel_toplevel_monitor_added (GdkDisplay    *display,
 		g_idle_add (wayland_panel_toplevel_show_again, g_object_ref (toplevel));
 }
 
+/*
+ * Escape in a panel that holds the keyboard gives the keyboard back. A layer
+ * surface cannot ask to lose it, but one that takes no keyboard is not left
+ * with it: stop taking it until it is gone.
+ */
+static gboolean
+wayland_panel_toplevel_escape (GtkWidget   *widget,
+			       GdkEventKey *event)
+{
+	/* A drawer has its own Escape, which closes it. */
+	if (event->keyval != GDK_KEY_Escape ||
+	    (event->state & gtk_accelerator_get_default_mod_mask ()) != 0 ||
+	    panel_toplevel_get_is_attached (PANEL_TOPLEVEL (widget)))
+		return GDK_EVENT_PROPAGATE;
+
+	g_object_set_data (G_OBJECT (widget), "wayland-keyboard-released", GINT_TO_POINTER (TRUE));
+	gtk_layer_set_keyboard_mode (GTK_WINDOW (widget), GTK_LAYER_SHELL_KEYBOARD_MODE_NONE);
+
+	return GDK_EVENT_STOP;
+}
+
+/* A menu bar takes every Escape, also when it has nothing open to close. */
+static gboolean
+wayland_panel_toplevel_key_press (GtkWidget   *widget,
+				  GdkEventKey *event,
+				  gpointer     data)
+{
+	GtkWidget *focus = gtk_window_get_focus (GTK_WINDOW (widget));
+
+	if (focus == NULL || !GTK_IS_MENU_SHELL (focus) ||
+	    gtk_menu_shell_get_selected_item (GTK_MENU_SHELL (focus)) != NULL)
+		return GDK_EVENT_PROPAGATE;
+
+	return wayland_panel_toplevel_escape (widget, event);
+}
+
+static gboolean
+wayland_panel_toplevel_key_press_after (GtkWidget   *widget,
+					GdkEventKey *event,
+					gpointer     data)
+{
+	return wayland_panel_toplevel_escape (widget, event);
+}
+
+static gboolean
+wayland_panel_toplevel_focus_out (GtkWidget     *widget,
+				  GdkEventFocus *event,
+				  gpointer       data)
+{
+	if (g_object_get_data (G_OBJECT (widget), "wayland-keyboard-released") != NULL) {
+		g_object_set_data (G_OBJECT (widget), "wayland-keyboard-released", NULL);
+		gtk_layer_set_keyboard_mode (GTK_WINDOW (widget), GTK_LAYER_SHELL_KEYBOARD_MODE_ON_DEMAND);
+	}
+
+	return GDK_EVENT_PROPAGATE;
+}
+
 void
 wayland_panel_toplevel_init (PanelToplevel* toplevel)
 {
@@ -138,6 +195,12 @@ wayland_panel_toplevel_init (PanelToplevel* toplevel)
 	 * A compositor older than version 4 of the protocol cannot. */
 	if (gtk_layer_get_protocol_version () >= 4)
 		gtk_layer_set_keyboard_mode (window, GTK_LAYER_SHELL_KEYBOARD_MODE_ON_DEMAND);
+	g_signal_connect (toplevel, "key-press-event",
+			  G_CALLBACK (wayland_panel_toplevel_key_press), NULL);
+	g_signal_connect_after (toplevel, "key-press-event",
+				G_CALLBACK (wayland_panel_toplevel_key_press_after), NULL);
+	g_signal_connect (toplevel, "focus-out-event",
+			  G_CALLBACK (wayland_panel_toplevel_focus_out), NULL);
 	g_signal_connect_object (gdk_display_get_default (), "monitor-removed",
 				 G_CALLBACK (wayland_panel_toplevel_monitor_removed), toplevel, 0);
 	g_signal_connect_object (gdk_display_get_default (), "monitor-added",
