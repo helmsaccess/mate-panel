@@ -203,7 +203,7 @@ config_h.set('HAVE_X11', have_x11)
 # Wayland support
 wayland_opt = get_option('enable-wayland')
 wayland_deps = [
-  dependency('gtk-layer-shell-0', required: wayland_opt),
+  dependency('gtk-layer-shell-0', version: '>= 0.6.0', required: wayland_opt),
   dependency('wayland-client', required: wayland_opt),
 ]
 wayland_protocols_dep = dependency('wayland-protocols', version: '>= 1.14', required: wayland_opt)

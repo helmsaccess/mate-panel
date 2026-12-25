@@ -133,6 +133,11 @@ wayland_panel_toplevel_init (PanelToplevel* toplevel)
 	gtk_layer_set_layer (window, GTK_LAYER_SHELL_LAYER_TOP);
 	gtk_layer_set_namespace (window, "panel");
 	gtk_layer_set_exclusive_zone (window, -1);
+	/* The compositor chooses when a panel gets the keyboard: by a click,
+	 * or by a key binding such as Marco's switch-panels (Ctrl+Alt+Tab).
+	 * A compositor older than version 4 of the protocol cannot. */
+	if (gtk_layer_get_protocol_version () >= 4)
+		gtk_layer_set_keyboard_mode (window, GTK_LAYER_SHELL_KEYBOARD_MODE_ON_DEMAND);
 	g_signal_connect_object (gdk_display_get_default (), "monitor-removed",
 				 G_CALLBACK (wayland_panel_toplevel_monitor_removed), toplevel, 0);
 	g_signal_connect_object (gdk_display_get_default (), "monitor-added",

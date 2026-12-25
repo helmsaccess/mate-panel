@@ -213,7 +213,7 @@ AC_ARG_ENABLE(wayland,
 # Check if we have gtk-layer-shell installed, and thus should build with Wayland support
 have_wayland=no
 if test "x$enable_wayland" != "xno"; then
-  PKG_CHECK_MODULES(WAYLAND, gtk-layer-shell-0 wayland-client, have_wayland=yes, [
+  PKG_CHECK_MODULES(WAYLAND, gtk-layer-shell-0 >= 0.6.0 wayland-client, have_wayland=yes, [
         if test "x$enable_wayland" = "xyes"; then
           AC_MSG_ERROR([Wayland enabled but GTK Layer Shell library not found])
         fi
