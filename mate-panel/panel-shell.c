@@ -37,6 +37,7 @@
 #include "drawer.h"
 #include "launcher.h"
 #include "panel-addto.h"
+#include "menu.h"
 #include "panel-lockdown.h"
 #include "panel-multimonitor.h"
 #include "panel-profile.h"
@@ -75,6 +76,7 @@ static const gchar panel_shell_introspection_xml[] =
 	"      <arg type='s' name='object_id' direction='in'/>"
 	"      <arg type='b' name='shown' direction='out'/>"
 	"    </method>"
+	"    <method name='ShowMainMenu'/>"
 	"    <method name='GetMonitors'>"
 	"      <arg type='a(isss(iiii)b)' name='monitors' direction='out'/>"
 	"    </method>"
@@ -247,6 +249,10 @@ panel_shell_method_call (GDBusConnection       *connection,
 
 		g_dbus_method_invocation_return_value (invocation,
 						       g_variant_new ("(b)", shown));
+	} else if (g_strcmp0 (method_name, "ShowMainMenu") == 0) {
+		panel_main_menu_popup (gdk_screen_get_default (),
+				       gtk_get_current_event_time (), NULL);
+		g_dbus_method_invocation_return_value (invocation, NULL);
 	} else if (g_strcmp0 (method_name, "GetMonitors") == 0) {
 		GVariantBuilder builder;
 		int             primary = panel_multimonitor_get_primary ();

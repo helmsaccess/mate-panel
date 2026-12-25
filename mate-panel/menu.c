@@ -1391,7 +1391,8 @@ GtkWidget* create_main_menu(PanelWidget* panel)
 
 /*
  * Pops up the main menu of the screen: the menu bar's, else a main menu
- * button's, else a main menu of its own at the pointer.
+ * button's, else a main menu of its own. Without an event the last one
+ * opens at the first panel instead of at the pointer.
  */
 void
 panel_main_menu_popup (GdkScreen *screen,
@@ -1421,6 +1422,9 @@ panel_main_menu_popup (GdkScreen *screen,
 		return;
 	}
 
+	if (panels == NULL)
+		return;
+
 	panel_widget = panels->data;
 	menu = create_main_menu (panel_widget);
 
@@ -1436,6 +1440,31 @@ panel_main_menu_popup (GdkScreen *screen,
 	context = gtk_widget_get_style_context (GTK_WIDGET(toplevel));
 	gtk_style_context_add_class(context,"gnome-panel-menu-bar");
 	gtk_style_context_add_class(context,"mate-panel-menu-bar");
+
+	if (event == NULL) {
+		GdkGravity widget_anchor = GDK_GRAVITY_NORTH_WEST;
+		GdkGravity menu_anchor = GDK_GRAVITY_NORTH_WEST;
+
+		/* Away from the screen edge, as a main menu button's menu. */
+		switch (panel_toplevel_get_orientation (panel_widget->toplevel)) {
+		case PANEL_ORIENTATION_TOP:
+			widget_anchor = GDK_GRAVITY_SOUTH_WEST;
+			break;
+		case PANEL_ORIENTATION_BOTTOM:
+			menu_anchor = GDK_GRAVITY_SOUTH_WEST;
+			break;
+		case PANEL_ORIENTATION_LEFT:
+			widget_anchor = GDK_GRAVITY_NORTH_EAST;
+			break;
+		case PANEL_ORIENTATION_RIGHT:
+			menu_anchor = GDK_GRAVITY_NORTH_EAST;
+			break;
+		}
+
+		gtk_menu_popup_at_widget (GTK_MENU (menu), GTK_WIDGET (panel_widget),
+					  widget_anchor, menu_anchor, NULL);
+		return;
+	}
 
 	seat = gdk_display_get_default_seat (gdk_display_get_default());
 	device = gdk_seat_get_pointer (seat);
